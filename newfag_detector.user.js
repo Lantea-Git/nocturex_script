@@ -1,15 +1,13 @@
 // ==UserScript==
 // @name         Newfag detecor
-// @version      3.4.5
+// @version      4.0.2
 // @description  Affiche l'ancienneté des pseudos qui le cachent
 // @author       NocturneX
 // @match        *://www.jeuxvideo.com/profil/*?mode=infos
-// @grant        GM.xmlHttpRequest
 // @icon         http://image.noelshack.com/fichiers/2017/15/1491900495-7.png
-// @connect      api.jeuxvideo.com
 // @downloadURL  https://raw.githubusercontent.com/Lantea-Git/nocturex_script/main/newfag_detector.user.js
 // @updateURL    https://raw.githubusercontent.com/Lantea-Git/nocturex_script/main/newfag_detector.user.js
-// @require      https://cdnjs.cloudflare.com/ajax/libs/js-sha256/0.11.1/sha256.min.js
+// @grant        none
 // ==/UserScript==
 
 (() => {
@@ -17,24 +15,13 @@
 
   const searchAndDisplay = async (col) => {
     const alreadyDisplayed = [...col.querySelectorAll('.info-lib')].find((div) => div.textContent.trim() === 'Membre depuis :');
-
     if (alreadyDisplayed) return;
 
-    const bell = document.querySelector('#header-profil .icon-bell-off');
-    const pictoAttention = document.querySelector('#header-profil .icon-report-problem');
-    let pseudoId;
+    const pseudoName = location.pathname.split('/').pop()?.toLowerCase();
 
-    if (bell) {
-      pseudoId = bell.dataset.id;
-    } else if (pictoAttention) {
-      pseudoId = pictoAttention.dataset.url.match(/id=(\d+)/)?.[1];
+    if (!pseudoName) {
+      throw new Error('Impossible de récupérer le pseudo');
     }
-
-    if (!pseudoId) {
-      throw new Error('Impossible de récupérer l\'id du pseudo');
-    }
-
-    pseudoId = parseInt(pseudoId, 10);
 
     const bloc = document.createElement('div');
     bloc.classList.add('bloc-default-profil');
@@ -45,128 +32,54 @@
       <div class="bloc-default-profil-body">
         <ul class="display-line-lib">
           <li>
-            <div id="toggle-force-date" class="info-lib" title="Afficher systématiquement la date">Membre depuis :</div>
-            <div class="info-value"><a id="voir-date" href="#">Cliquer pour afficher la date</a>
-            </div>
+            <div id="toggle-force-date" class="info-lib">Membre depuis :</div>
+            <div class="info-value"></div>
           </li>
         </ul>
       </div>`;
     col.firstElementChild ? col.firstElementChild.after(bloc) : col.append(bloc);
-    // Injecte le contenu html
+
     const updateBloc = (html) => (bloc.querySelector('.info-value').innerHTML = html);
 
     const updateBlocError = (message) => updateBloc(`${message || 'La date de création du pseudo n\'a pas pu être estimée.'}`);
 
-    if (pseudoId <= 2499961) {
-      updateBlocError('Ce pseudo a été créé avant le 16 février 2010.<br>La date exacte ne peut pas être estimée.');
-      return;
-    }
-
-    // Blocage de la fonction le temps que les conditions d'affichage soient résolues.
-    await new Promise(forceShowDate => {
-      //Switch Auto Manual
-      const toggleForceDate = bloc.querySelector('#toggle-force-date');
-      toggleForceDate.style.cursor = 'pointer';
-      toggleForceDate.addEventListener('click', () => {
-          let autoDisplayDate = localStorage.getItem('new_fag_auto') === 'true';
-          if (!confirm(`${autoDisplayDate ? 'Ne plus afficher' : 'Afficher'} systématiquement la date ?`)) return;
-          localStorage.setItem('new_fag_auto', (!autoDisplayDate).toString()); // Toggle
-          forceShowDate();
-      });
-
-      //Affichage Auto
-      if (localStorage.getItem('new_fag_auto') === 'true') return forceShowDate();
-
-      //Affichage Manuel
-      bloc.querySelector('#voir-date').addEventListener('mouseover', forceShowDate, { once: true });
-    });
-
-
-
     updateBloc(`Newfag Detector cherche ...`);
 
-    const requestApiJvc = (url) => new Promise((resolve, reject) => {
-
-      const timestamp = new Date().toISOString(), method = 'GET';
-      const partnerKey = '550c04bf5cb2b', versionApi = 'v4' //passer à 'v5' si ça ne marche pas
-
-      const signature = sha256.hmac('d84e9e5f191ea4ffc39c22d11c77dd6c', `${partnerKey}\n${timestamp}\n${method}\napi.jeuxvideo.com\n/${versionApi}/${url}\n`);
-      const header = `PartnerKey=${partnerKey}, Signature=${signature}, Timestamp=${timestamp}`;
-      GM.xmlHttpRequest({
-        method: method,
-        headers: {
-          'Jvc-Authorization': header,
-          'Content-Type': 'application/json',
-        },
-        url: `https://api.jeuxvideo.com/${versionApi}/${url}`,
-        onload: (response) => resolve(JSON.parse(response.responseText)),
-        onerror: (response) => reject(response),
-      });
-    });
-
-    const searchDate = async (direction) => {
-      const maxTry = 20;
-      let date = null;
-      for (let i = 1; i <= maxTry; i += 1) {
-        try {
-          const id = pseudoId + (i * direction);
-          console.log('Newfag Detector: Requête le pseudo n°', id);
-          const profile = await requestApiJvc(`accounts/${id}/profile`);
-          if (profile.info?.creationDate) {
-            date = new Date(profile.info.creationDate);
-            console.log('Newfag Detector: Date trouvée', date, 'pour le pseudo', id, profile.alias);
-            break;
-          }
-        } catch (e) {
-          console.log('Newfag Detector: Erreur requête', e);
-        }
-      }
-      return date;
-    };
-
-    const daysBetween = (date1, date2) => Math.round(Math.abs((date1.getTime() - date2.getTime()) / (24 * 60 * 60 * 1000)));
-
-    const displayNumber = (number) => number.toLocaleString("de-DE");
-
-    const displayDate = (date) => new Date(date)
-      .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', });
-
-    const dateBefore = await searchDate(-1);
-    const dateAfter = await searchDate(1);
-
-    if (!dateBefore) {
+    console.log('Newfag Detector: Requête le pseudo', pseudoName);
+    let nbDays;
+    try {
+      const urlProfilApi = `https://api.jeuxvideo.com/profil/${pseudoName}.html?format=json`;
+      const response = await fetch(urlProfilApi)
+        .catch(() => new Promise(r => setTimeout(r, 3000))
+        .then(() => fetch(urlProfilApi)));
+      const profile = await response.json();
+      nbDays = parseInt(profile.profileInfos?.age_alias);
+      if (Number.isNaN(nbDays)) throw new Error('age_alias manquant ou invalide');
+      console.log('Newfag Detector: Date trouvée', nbDays, 'jours pour le pseudo', pseudoName);
+    } catch (e) {
+      console.log('Newfag Detector: Erreur requête', e);
       updateBlocError();
-      throw new Error('Impossible de récupérer la date de création du pseudo avant');
-    }
-
-    if (!dateAfter) {
-      updateBlocError();
-      throw new Error('Impossible de récupérer la date de création du pseudo après');
-    }
-
-    const dateBeforeFormated = displayDate(dateBefore);
-    const dateAfterFormated = displayDate(dateAfter);
-
-    if (dateBeforeFormated !== dateAfterFormated) {
-      console.log('Newfag Detector: Les deux dates ne correspondent pas', dateBeforeFormated, dateAfterFormated);
-      updateBlocError(`Ce pseudo a été créé entre <br>Le ${dateBeforeFormated} et le ${dateAfterFormated}.<br>Le jour exact ne peut pas être estimé.`);
       return;
     }
 
-    const nbDays = daysBetween(dateBefore, new Date());
+    const creationDate = new Date();
+    creationDate.setDate(creationDate.getDate() - nbDays);
 
-    updateBloc(`${dateBeforeFormated} (${displayNumber(nbDays)} jours)`);
+    const displayNumber = (number) => number.toLocaleString("de-DE");
+    const displayDate = (date) => new Date(date)
+     .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    updateBloc(`${displayDate(creationDate)} (${displayNumber(nbDays)} jours)`);
+
   };
 
   const alertDanger = document.querySelector('#page-profil .alert.alert-danger');
   if (alertDanger?.textContent.trim() === 'Le pseudo est banni.') {
     setTimeout(() => {
-      const jvCdvBody = document.querySelector('.jvcdv-body') || alertDanger.parentNode; //JVCDV 2 non mis à jour
-
+      const jvCdvBody = document.querySelector('.jvcdv-body') || alertDanger.parentNode;
       if (!jvCdvBody) return;
 
-      let col = jvCdvBody.querySelector('.col-lg-6, .col-md-6'); //MD JVCDV 2 non mis à jour
-
+      let col = jvCdvBody.querySelector('.col-lg-6, .col-md-6');
       if (!col) {
         col = document.createElement('div');
         col.classList.add('col-lg-6');
