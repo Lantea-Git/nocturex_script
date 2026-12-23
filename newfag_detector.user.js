@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Newfag detecor
-// @version      4.0.2
+// @version      4.1.0
 // @description  Affiche l'ancienneté des pseudos qui le cachent
 // @author       NocturneX
 // @match        *://www.jeuxvideo.com/profil/*?mode=infos
@@ -32,12 +32,14 @@
       <div class="bloc-default-profil-body">
         <ul class="display-line-lib">
           <li>
-            <div id="toggle-force-date" class="info-lib">Membre depuis :</div>
+            <div class="info-lib">Membre depuis :</div>
             <div class="info-value"></div>
           </li>
         </ul>
       </div>`;
-    col.firstElementChild ? col.firstElementChild.after(bloc) : col.append(bloc);
+      const firstBloc = col.firstElementChild;
+      const firstBlocIsBadge = firstBloc?.querySelector('.hauts-faits');
+      (firstBloc && !firstBlocIsBadge) ? firstBloc.after(bloc) : col.prepend(bloc);
 
     const updateBloc = (html) => (bloc.querySelector('.info-value').innerHTML = html);
 
