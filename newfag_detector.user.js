@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Newfag detecor
-// @version      4.1.0
+// @version      4.2.0
 // @description  Affiche l'ancienneté des pseudos qui le cachent
 // @author       NocturneX
 // @match        *://www.jeuxvideo.com/profil/*?mode=infos
@@ -23,9 +23,9 @@
       throw new Error('Impossible de récupérer le pseudo');
     }
 
-    const bloc = document.createElement('div');
-    bloc.classList.add('bloc-default-profil');
-    bloc.innerHTML = `
+    const newFagBloc = document.createElement('div');
+    newFagBloc.classList.add('bloc-default-profil');
+    newFagBloc.innerHTML = `
       <div class="bloc-default-profil-header">
         <h2>Newfag Detector</h2>
       </div>
@@ -37,11 +37,11 @@
           </li>
         </ul>
       </div>`;
-      const firstBloc = col.firstElementChild;
-      const firstBlocIsBadge = firstBloc?.querySelector('.hauts-faits');
-      (firstBloc && !firstBlocIsBadge) ? firstBloc.after(bloc) : col.prepend(bloc);
+      const colFirstBloc = col.firstElementChild;
+      const colFirstBlocIsBadge = colFirstBloc?.querySelector('.hauts-faits');
+      (colFirstBloc && !colFirstBlocIsBadge) ? colFirstBloc.after(newFagBloc) : col.prepend(newFagBloc);
 
-    const updateBloc = (html) => (bloc.querySelector('.info-value').innerHTML = html);
+    const updateBloc = (html) => (newFagBloc.querySelector('.info-value').innerHTML = html);
 
     const updateBlocError = (message) => updateBloc(`${message || 'La date de création du pseudo n\'a pas pu être estimée.'}`);
 
